@@ -20,6 +20,7 @@ const W1 = {
   FOX_SPEED: 330, FOX_SEE: 560,          // px/s; how close before a fox comes for the lamb
   JACKAL_SPEED: 430, JACKAL_SEE: 620,
   JACKAL_FLEE: 330, JACKAL_FLEE_TIME: 2.4, // running off with the lamb: speed, and how long before it stops to look back
+  JACKAL_KEEP: 12, JACKAL_ESCAPE: 1000,     // (Glen 11-23) it gets away if it keeps her this many seconds, or gets this far from David (px): she wriggles free and runs back to him, and it costs a heart
   RAM_CHARGE: 560, RAM_SEE: 430, RAM_TELL: 0.7, RAM_REST: 1.3,   // the ram stamps (tell) before it charges
   CRUMBLE_SHAKE: 0.5, CRUMBLE_BACK: 3.5,  // seconds a ledge shakes before it drops, and until it's back
   NIGHT_TINT: "rgb(108,122,178)",         // 1-4: the colour the night multiplies everything by
@@ -321,7 +322,7 @@ const CHASERS = new Set(["fox", "jackal", "wolf", "boar", "hyena", "villagedog",
 function updateCritters(dt) {
   for (const k of critters) {
     if (k.gone) { if (k.alpha > 0) { k.alpha -= dt * 1.2; k.x += k.vx * dt; if (k.fly) k.y += k.vy * dt; } continue; }
-    if (k.fell) { k.gone = true; k.alpha = 0; continue; }   // ran into a pit
+    if (k.fell) { if (k.kind === "jackal" && (k.state === "flee" || k.state === "wait")) jackalGotAway(k); k.gone = true; k.alpha = 0; continue; }   // ran into a pit (with the lamb: she gets out of it and comes back)
     k.t += dt;
     const sameLevel = Math.abs(david.y - k.y) < 90;
     // (Glen) a chaser right under David on a ledge used to flip left-right every frame: within 2 tiles below him it keeps
@@ -414,6 +415,10 @@ function updateJackal(k, dx, sameLevel, dt) {
   }
   if (k.state === "bounce") { runCritter(k, W1.JACKAL_SPEED * 0.6, dt); if (k.t > 0.9) setCrit(k, "run"); return; }
   // carrying the lamb: run away from David, stop and look back, run again when he comes close
+  if (k.state === "flee" || k.state === "wait") {
+    k.carryT = (k.carryT || 0) + dt;
+    if (k.carryT > W1.JACKAL_KEEP || Math.abs(dx) > W1.JACKAL_ESCAPE) { jackalGotAway(k); return; }
+  } else k.carryT = 0;
   if (k.state === "flee") {
     k.facing = -Math.sign(dx) || k.facing;
     const moved = runCritter(k, W1.JACKAL_FLEE, dt);
@@ -423,6 +428,19 @@ function updateJackal(k, dx, sameLevel, dt) {
     k.facing = Math.sign(dx) || k.facing;   // turns to look at him
     if (Math.abs(dx) < 220 && k.t > 0.6) setCrit(k, "flee");
   }
+}
+// (Glen 11-23) it got away with her (too long, too far, or down a pit): it's gone for good, she wriggles free and comes
+// running back to David, and it costs him a heart. Before, she stayed gone until he lost a life.
+function jackalGotAway(k) {
+  const d = david;
+  if (!k.gone) { k.gone = true; k.vx = k.facing * 420; }
+  if (!lamb.stolen) return;
+  lamb.stolen = false; const s = d.onGround ? d : (d.safe || d);
+  lamb.x = s.x - d.facing * 70; lamb.y = s.y; lamb.vx = 0; lamb.vy = 0; trail.length = 0; baa(lamb.x, 1);
+  for (let i = 0; i < 10; i++) bits.push({ x: lamb.x, y: lamb.y - 30, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 380, life: 0.6, color: "#fff7c2" });
+  const who = k.art === "dog" ? "stray dog" : "jackal";
+  d.inv = 0; hurtDavid(lamb.x, "", true);
+  if (d.hearts > 0) toast(`The ${who} got away! Your lamb wriggled free and ran back to you, but it cost you a heart.`);
 }
 function dropStolenLamb(k) {
   lamb.stolen = false; lamb.x = k.x; lamb.y = k.y; lamb.vx = 0; lamb.vy = -300;

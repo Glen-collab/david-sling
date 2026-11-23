@@ -9,8 +9,8 @@
 // A or Start picks, B goes back.
 
 const MENU_TITLE_BG = "../assets/backgrounds/title.jpg";   // Glen's painting: David and the flock at sunset above Bethlehem
-const CONTROLLERS = ["keyboard", "nes", "snes"];
-const CONTROLLER_NAMES = { keyboard: "Keyboard", nes: "NES controller", snes: "SNES controller" };
+const CONTROLLERS = ["keyboard", "nes", "snes", "xbox", "playstation"];
+const CONTROLLER_NAMES = { keyboard: "Keyboard", nes: "NES controller", snes: "SNES controller", xbox: "Xbox controller", playstation: "PlayStation controller" };
 
 // Scenes (title screen): Glen's film clips, to watch again (or show someone) once they've been reached in the game
 // intro: a world's whole opening (its film, words and scene, as the game plays it): picking one loads its stage with only
@@ -303,7 +303,7 @@ const Menu = {
     if (cur && cur.lr && pressed("right")) cur.lr(1);
     if ((pressed("a") || pressed("start")) && cur && !cur.off && cur.act) { chime(4); cur.act(); return; }
     if (this.screen === "controls" && (pressed("left") || pressed("right"))) {
-      SETTINGS.controller = CONTROLLERS[(CONTROLLERS.indexOf(SETTINGS.controller) + (pressed("right") ? 1 : -1) + 3) % 3]; saveSettings();
+      SETTINGS.controller = CONTROLLERS[(CONTROLLERS.indexOf(SETTINGS.controller) + (pressed("right") ? 1 : -1) + CONTROLLERS.length) % CONTROLLERS.length]; saveSettings();
     }
     if (pressed("b")) {
       if (this.screen === "controls") this.go("settings");
@@ -414,7 +414,7 @@ const Menu = {
       ["Up", "Go into a cave, read a carving"],
       ["Shift", "Sit and play the harp (Select). On a map: the Journal"],
       ["Enter or Esc", "Pause and settings (Start)"],
-    ] : [
+    ] : PAD_NAMES[c] ? this.modernRows(c) : [
       ["D-pad", "Walk. Keep holding to run"],
       ["A", "Jump. Hold it to jump higher"],
       ["B", "Throw a stone. Up + B throws up"],
@@ -427,7 +427,12 @@ const Menu = {
     ctx.fillStyle = "rgba(10,6,2,0.55)"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "rgba(25,14,6,0.8)"; ctx.beginPath(); ctx.roundRect(636, 156, 610, 412, 16); ctx.fill();
     ctx.fillStyle = "#ffe08a"; ctx.font = "bold 40px Georgia, serif"; ctx.fillText("◀  " + CONTROLLER_NAMES[c] + "  ▶", W / 2, 90);
-    if (c === "nes") this.drawNES(330, 300); else if (c === "snes") this.drawSNES(330, 300); else this.drawKeys(330, 300);
+    if (c === "nes") this.drawNES(330, 300); else if (c === "snes") this.drawSNES(330, 300); else if (PAD_NAMES[c]) this.drawModern(330, 300, c); else this.drawKeys(330, 300);
+    if (PAD_NAMES[c]) {   // (Glen 11-23) any button can do any move
+      ctx.fillStyle = "rgba(255,240,215,0.85)"; ctx.font = "17px sans-serif";
+      ctx.fillText("Want other buttons? Settings, then \"Set up a controller\":", 330, 470);
+      ctx.fillText("press the button you want for each move.", 330, 494);
+    }
     ctx.textAlign = "left";
     rows.forEach(([b, what], i) => {
       const y = 190 + i * 50;
@@ -467,6 +472,45 @@ const Menu = {
     for (const [t, dx, dy, col] of B) {
       ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx + 160 + dx, cy + 10 + dy, 22, 0, Math.PI * 2); ctx.fill();
       this.label(t, cx + 160 + dx, cy + 17 + dy, "#fff", 18);
+    }
+  },
+  // (Glen 11-23) Xbox / PlayStation: the rows name the buttons as this controller is set up (or the defaults)
+  modernRows(c) {
+    const p = readPad(), pad = p && padFamily(p) === c ? p : null;   // (its own setup only if that kind of pad is the one plugged in)
+    const n = a => padButtonName(c, a, pad);
+    return [
+      ["D-pad or left stick", "Walk. Keep holding to run"],
+      [n("a"), "Jump. Hold it to jump higher"],
+      [n("b") + (pad && mapFor(pad) ? "" : c === "xbox" ? "  (or X)" : "  (or ○)"), "Throw a stone. Up + throw aims up"],
+      ["Down", "Crouch (throw low from it). By the lamb: pick it up"],
+      [n("x") ? `${n("x")}  (or Down + ${n("a")})` : `Down + ${n("a")}`, "Roll"],
+      ["Up", "Go into a cave, read a carving"],
+      [n("y") ? `${n("y")}  (or ${n("select")})` : n("select"), "Sit and play the harp. On a map: the Journal"],
+      [n("start"), "Pause and settings"],
+    ];
+  },
+  drawModern(cx, cy, c) {
+    const ps = c === "playstation";
+    ctx.fillStyle = ps ? "#2b2d33" : "#e6e6e3";   // the body: two grips and a bar
+    ctx.beginPath(); ctx.arc(cx - 150, cy + 30, 95, 0, Math.PI * 2); ctx.arc(cx + 150, cy + 30, 95, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(cx - 170, cy - 70, 340, 170, 40); ctx.fill();
+    ctx.fillStyle = ps ? "#1d1e22" : "#cfcfcb";   // shoulder buttons
+    ctx.beginPath(); ctx.roundRect(cx - 230, cy - 98, 120, 22, 9); ctx.roundRect(cx + 110, cy - 98, 120, 22, 9); ctx.fill();
+    const N = PAD_NAMES[c], lab = ps ? "#c9cbd2" : "#555";
+    this.label(N[4], cx - 170, cy - 82, lab, 13); this.label(N[5], cx + 170, cy - 82, lab, 13);
+    const stick = (x, y) => { ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#333"; ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.fill(); };
+    if (ps) { this.dpad(cx - 150, cy, 28); stick(cx - 70, cy + 70); stick(cx + 70, cy + 70); }
+    else { stick(cx - 150, cy - 5); this.dpad(cx - 70, cy + 65, 24); stick(cx + 70, cy + 70); }
+    for (const [dx, t] of [[-45, N[8]], [45, N[9]]]) {
+      ctx.fillStyle = "#555"; ctx.beginPath(); ctx.roundRect(cx + dx - 12, cy - 30, 24, 14, 6); ctx.fill();
+      this.label(t, cx + dx, cy - 40, lab, 12);
+    }
+    // the four face buttons: top 3, left 2, right 1, bottom 0 (the standard numbering)
+    const col = ps ? ["#7fa8ff", "#ff6b6b", "#f29ad8", "#5fd6a4"] : ["#5bb84a", "#d9453b", "#3a7bd5", "#e8c22a"];
+    const fx = ps ? cx + 150 : cx + 150, fy = ps ? cy : cy - 5;
+    for (const [i, dx, dy] of [[3, 0, -40], [2, -40, 0], [1, 40, 0], [0, 0, 40]]) {
+      ctx.fillStyle = ps ? "#16171a" : col[i]; ctx.beginPath(); ctx.arc(fx + dx, fy + dy, 19, 0, Math.PI * 2); ctx.fill();
+      this.label(N[i], fx + dx, fy + dy + 7, ps ? col[i] : "#fff", ps ? 20 : 18);
     }
   },
   drawKeys(cx, cy) {

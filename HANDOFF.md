@@ -795,3 +795,23 @@ Glen couldn't hit low things (snakes, rats, scorpions) with a standing throw: it
 - Tested headless in 1-1: crouched taps hit a cobra and viper at 5 tiles, rats at 3/5/8, scorpions at 5/8, and charged
   ones too. Standing throws at a rat or scorpion 5 tiles off still miss, which is the reason for the crouched throw.
   Preview: `Desktop\game previews\david1_crouch_and_low_sling.png`.
+
+## 2026-11-23: Xbox and PlayStation controllers; the lamb never goes missing (Glen)
+**Controllers.** Settings, Controller now cycles Keyboard / NES / SNES / Xbox / PlayStation (menu.js CONTROLLERS).
+- main.js `PAD_NAMES` holds each family's button names by standard index (PlayStation ✕ ○ □ △ L1 R1 ... Share Options).
+  `padFamily(p)` spots them from the browser's name for the pad (Sony 054c / "Wireless Controller", Xbox 045e / XInput) when
+  its mapping is "standard". `padButtonName(fam, act)` = the button that does a move, from its setup or the defaults
+  (✕/A jump, □/X or ○/B throw, △/Y roll, Share/View harp, Options/Menu pause).
+- Plugging one in no longer opens the NES setup: a toast says which buttons do what. "Set up a controller" on one asks for
+  each MOVE ("Press the button you want for JUMP") and shows what's chosen so far; any button can do any move. The left stick
+  still walks after a hand setup (`withStick`).
+- Every on-screen button word follows the pad (`wordTable()` in keyWords/btnLetter, the keyboard's Z/X system extended):
+  on PlayStation "press A" reads "press ✕". keyText writes the game's own words ({roll} -> "press X") so they're only
+  translated once (Xbox's names are letters too). Controls page: drawModern() + modernRows().
+  Previews: `Desktop\game previews\controls_playstation.jpg`, `controls_xbox.jpg`.
+**The lamb.**
+- Hit while picking her up (a jackal running in), she was marked "in his arms" but he wasn't holding her: invisible till
+  Down again. updateLamb now puts her back where she stood (`lamb.pickFrom`).
+- A jackal (or 3-2's stray dog) carrying her now gets away after `W1.JACKAL_KEEP` (12 s), past `W1.JACKAL_ESCAPE` (1000 px)
+  from David, or down a pit: `jackalGotAway()` takes it off, she wriggles free beside David, and it costs a heart. Hitting
+  it with a stone still drops her for free. Tested headless (1-2): all four cases.
