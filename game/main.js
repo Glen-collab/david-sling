@@ -278,8 +278,8 @@ const PAD_DEFAULT_BTN = { a: 0, x: 3, select: 8, start: 9 };   // (B: â—‹ and â–
 function padFamily(p) {   // which kind of modern controller this is, from the name the browser gives it (null: an NES/SNES-style pad)
   if (!p || p.mapping !== "standard") return null;
   const id = p.id.toLowerCase();
+  if (/045e|xbox|xinput/.test(id)) return "xbox";   // (first: "Xbox Wireless Controller" also says "wireless controller")
   if (/054c|playstation|dualshock|dualsense|wireless controller|sony/.test(id)) return "playstation";
-  if (/045e|xbox|xinput/.test(id)) return "xbox";
   return null;
 }
 // the name of the button that does `act` ("a", "b", "x", "y", "select", "start") on this family's controller: from its
