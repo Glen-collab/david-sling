@@ -4492,11 +4492,24 @@ let harpVol = 0, harpStarting = false, harpHeldT = 0;
 // Browsers only allow sound after the player clicks or presses a key on the page (controller buttons don't count),
 // so the first click or keypress quietly "unlocks" audio.
 let audioUnlocked = false, audioAsked = false;   // (asked: the browser has answered once, yes or no)
+// (Glen, 2026-12-11: he still had to press a key in the Play David window, for the World 1 openings and some stages'
+// music.) The test used to be playing the harp song muted, but the harp code pauses it on the very next frame (David isn't
+// at his harp), which cancels the play, so the answer came back "no" whenever the song hadn't loaded within that frame.
+// Now the test is the sound engine itself: the browser lets it run exactly when it lets sound play, it needs no file,
+// and nothing else ever stops it.
 function unlockAudio() {
   if (audioUnlocked) return;
-  try { chimeCtx = chimeCtx || new (window.AudioContext || window.webkitAudioContext)(); chimeCtx.resume(); } catch (e) {}
-  harpMusic.muted = true;
-  harpMusic.play().then(() => { harpMusic.pause(); harpMusic.muted = false; audioUnlocked = audioAsked = true; }).catch(() => { audioAsked = true; });
+  try {
+    if (!chimeCtx) {
+      chimeCtx = new (window.AudioContext || window.webkitAudioContext)();
+      chimeCtx.addEventListener("statechange", () => { if (chimeCtx.state === "running") audioUnlocked = audioAsked = true; });
+    }
+    if (chimeCtx.state === "running") { audioUnlocked = audioAsked = true; return; }
+    const act = navigator.userActivation;
+    if (act && !act.isActive) { setTimeout(() => { audioAsked = true; }, 150); return; }   // no key press yet: that's the browser's "no"
+    chimeCtx.resume();
+    if (act) audioUnlocked = audioAsked = true;   // a real key press or click lets music play at once (the engine can take a moment)
+  } catch (e) { audioAsked = true; }
 }
 addEventListener("keydown", unlockAudio); addEventListener("pointerdown", unlockAudio);
 unlockAudio();   // when the browser already allows sound (the "Play David" launcher), it's on from the start
