@@ -103,7 +103,9 @@ const Menu = {
   items() {
     const S = SETTINGS;
     if (this.screen === "title") return [
-      { label: hasSave() ? `Continue: ${slotName(SLOT)}` : "Continue", off: !hasSave(), act: () => this.pickFile(SLOT) },
+      // (Glen, 2026-12-13) Continue is there for any game with a name, even one with nothing cleared yet, and always says
+      // which game: a new game he'd started for a sound test greyed Continue out and hid his real game under Choose a game.
+      { label: slotTaken(SLOT) ? `Continue: ${slotName(SLOT)}` : "Continue", off: !slotTaken(SLOT), act: () => this.pickFile(SLOT) },
       { label: [1, 2, 3].some(slotTaken) ? "Choose a game" : "New game", act: () => this.go("files") },
       { label: "Scenes", off: !FILM_CLIPS.some(c => sceneOpen(c, loadProgress())), act: () => this.go("scenes") },
       ...(trialOpen(loadProgress()) ? [{ label: "Shepherd's Trial", act: () => this.go("trial") }] : []),
